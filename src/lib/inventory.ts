@@ -250,6 +250,30 @@ export class InventoryPayloadError extends Error {
   }
 }
 
+export class InventoryConflictError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "InventoryConflictError"
+  }
+}
+
+export function savedAtKey(value: Date | string | null | undefined) {
+  if (value == null || value === "") return null
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
+}
+
+export function parseSavedAt(value: unknown) {
+  if (value == null || value === "") return null
+  if (typeof value !== "string") {
+    throw new InventoryPayloadError("savedAt must be a string.")
+  }
+  const key = savedAtKey(value)
+  if (!key) throw new InventoryPayloadError("savedAt is invalid.")
+  return key
+}
+
 export function parseSnapshot(raw: string | null): InventorySnapshot | null {
   if (!raw) return null
   return normalizeSnapshot(JSON.parse(raw))

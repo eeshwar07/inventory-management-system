@@ -35,7 +35,7 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function DashboardView() {
-  const { error, items, movements, reset } = useInventory()
+  const { error, items, movements, retryLoad } = useInventory()
   const [sheet, setSheet] = useState<SheetKind>("restaurant")
 
   const sheetCounts = useMemo(
@@ -70,7 +70,7 @@ export function DashboardView() {
       .slice(0, 6)
   }, [items, movements, sheet, sheetMovements])
 
-  if (error) return <ErrorScreen message={error} onReset={reset} />
+  if (error) return <ErrorScreen message={error} onRetry={retryLoad} />
 
   const metrics = computeMetrics(sheetItems, sheetMovements)
 

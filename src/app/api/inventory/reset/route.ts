@@ -1,17 +1,29 @@
 import { connection } from "next/server"
 
-import { resetInventory } from "@/lib/db"
+const DISABLED = {
+  error: "Inventory reset is disabled.",
+}
+
+function disabled() {
+  return Response.json(DISABLED, { status: 403 })
+}
+
+export async function GET() {
+  await connection()
+  return disabled()
+}
 
 export async function POST() {
   await connection()
-  try {
-    const snapshot = await resetInventory()
-    return Response.json({ ...snapshot, pristine: false })
-  } catch (error) {
-    console.error(error)
-    return Response.json(
-      { error: "Could not reload the sheet inventory." },
-      { status: 500 }
-    )
-  }
+  return disabled()
+}
+
+export async function PUT() {
+  await connection()
+  return disabled()
+}
+
+export async function DELETE() {
+  await connection()
+  return disabled()
 }

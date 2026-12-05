@@ -34,10 +34,10 @@ export function LoadingScreen({ label }: { label: string }) {
 
 export function ErrorScreen({
   message,
-  onReset,
+  onRetry,
 }: {
   message: string
-  onReset: () => void
+  onRetry: () => void
 }) {
   return (
     <div className="border-destructive/30 bg-destructive/5 mx-auto max-w-lg rounded-xl border p-6 text-center">
@@ -45,10 +45,10 @@ export function ErrorScreen({
       <p className="text-muted-foreground mt-2 text-sm">{message}</p>
       <button
         type="button"
-        onClick={onReset}
+        onClick={onRetry}
         className="bg-primary text-primary-foreground mt-4 rounded-lg px-3 py-2 text-sm font-medium"
       >
-        Reload sheet inventory
+        Try again
       </button>
     </div>
   )

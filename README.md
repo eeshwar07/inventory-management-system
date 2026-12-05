@@ -18,7 +18,7 @@ Counts, colors, and the activity log are stored in PostgreSQL. Everyone who open
 - Receive deliveries, log usage, waste, adjustments, and counts
 - Search and filter the list and the activity log
 
-Reload the sheet inventory any time from the sidebar. The first time this browser opens a fresh database, a saved copy from the previous browser-only version is copied in once.
+The first time this browser opens a fresh database, a saved copy from the previous browser-only version is copied in once. There is no button to reload the original paper sheets. The API also refuses to replace live data with that original copy, and rejects a save if another tab already wrote a newer snapshot.
 
 ## Run locally
 
