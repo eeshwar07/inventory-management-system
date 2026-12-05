@@ -4,10 +4,6 @@ import { normalizeSnapshot, parseSnapshot } from "@/lib/inventory"
 import { SEED_ITEMS, SEED_MOVEMENTS, STORAGE_KEY } from "@/lib/seed-data"
 import type { InventorySnapshot } from "@/lib/types"
 
-type SaveJob =
-  | { kind: "put"; snapshot: InventorySnapshot }
-  | { kind: "reset"; snapshot: InventorySnapshot }
-
 const seedSnapshot: InventorySnapshot = {
   items: SEED_ITEMS,
   movements: SEED_MOVEMENTS,
@@ -20,7 +16,7 @@ let ready = false
 let dirty = false
 let hydrateStarted = false
 let flushing = false
-let pendingJob: SaveJob | null = null
+let pendingJob: InventorySnapshot | null = null
 let saveFailureAnnounced = false
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -58,17 +54,22 @@ export function hydrateFromServer() {
 }
 
 export function writeInventory(next: InventorySnapshot) {
-  queue({ kind: "put", snapshot: next })
+  queue(next)
 }
 
-export function restoreInventorySeed() {
-  queue({ kind: "reset", snapshot: seedSnapshot })
+export function retryInventoryLoad() {
+  if (typeof window === "undefined") return
+  hydrateStarted = false
+  ready = false
+  loadError = null
+  emit()
+  hydrateFromServer()
 }
 
-function queue(job: SaveJob) {
-  cached = job.snapshot
+function queue(snapshot: InventorySnapshot) {
+  cached = snapshot
   dirty = true
-  pendingJob = job
+  pendingJob = snapshot
   emit()
   void flush()
 }
@@ -117,24 +118,14 @@ async function flush() {
     while (pendingJob) {
       const job = pendingJob
       pendingJob = null
-      const response = await fetch(
-        job.kind === "reset" ? "/api/inventory/reset" : "/api/inventory",
-        job.kind === "reset"
-          ? { method: "POST" }
-          : {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(job.snapshot),
-            }
-      )
+      const response = await fetch("/api/inventory", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(job),
+      })
       if (!response.ok) {
         const failure = new Error(
-          await readError(
-            response,
-            job.kind === "reset"
-              ? "Could not reload the sheet inventory."
-              : "Could not save inventory."
-          )
+          await readError(response, "Could not save inventory.")
         ) as Error & { retry?: boolean }
         failure.retry = response.status >= 500
         throw failure
@@ -155,7 +146,7 @@ async function flush() {
       !(cause instanceof Error) ||
       !("retry" in cause) ||
       cause.retry !== false
-    if (retry && !pendingJob) pendingJob = { kind: "put", snapshot: cached }
+    if (retry && !pendingJob) pendingJob = cached
     if (!saveFailureAnnounced) {
       saveFailureAnnounced = true
       toast.error(message)

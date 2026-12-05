@@ -26,7 +26,7 @@ import type { MovementType } from "@/lib/types"
 import { MOVEMENT_LABELS, MOVEMENT_TYPES } from "@/lib/types"
 
 export function MovementsView() {
-  const { error, items, movements, reset } = useInventory()
+  const { error, items, movements, retryLoad } = useInventory()
   const [query, setQuery] = useState("")
   const [type, setType] = useState<MovementType | "all">("all")
 
@@ -42,7 +42,7 @@ export function MovementsView() {
     })
   }, [movements, query, type])
 
-  if (error) return <ErrorScreen message={error} onReset={reset} />
+  if (error) return <ErrorScreen message={error} onRetry={retryLoad} />
 
   const wasteCost = movements
     .filter((movement) => movement.type === "waste")

@@ -245,10 +245,6 @@ export async function saveInventory(snapshot: InventorySnapshot) {
   return normalized
 }
 
-export function resetInventory() {
-  return saveInventory(seedSnapshot())
-}
-
 async function insertSnapshot(client: PoolClient, snapshot: InventorySnapshot) {
   await insertRows(
     client,

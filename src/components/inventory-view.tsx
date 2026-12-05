@@ -69,7 +69,7 @@ export function InventoryView() {
     error,
     items,
     deleteItem,
-    reset,
+    retryLoad,
     setReceiveColor,
     setFlavorSize,
     setGarageQuantity,
@@ -137,7 +137,7 @@ export function InventoryView() {
     setStockType(type)
   }
 
-  if (error) return <ErrorScreen message={error} onReset={reset} />
+  if (error) return <ErrorScreen message={error} onRetry={retryLoad} />
 
   return (
     <div>
@@ -200,13 +200,10 @@ export function InventoryView() {
       {items.length === 0 ? (
         <EmptyState
           title="The inventory is empty"
-          body="Reload the Nawabi Hyderabad House Greenwood and Kwality Ice-cream sheets, or add a SKU."
+          body="Add a SKU to start this sheet."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button onClick={() => openAdd(sheet)}>Add item</Button>
-              <Button variant="outline" onClick={reset}>
-                Reload sheet inventory
-              </Button>
             </div>
           }
         />
@@ -335,7 +332,7 @@ function SheetList({
           body={
             query.trim()
               ? "Clear the search or color filter to see the full order sheet."
-              : "Add a SKU to this sheet, or reload both order sheets."
+              : "Add a SKU to this sheet."
           }
           action={
             query.trim() ? (
@@ -582,7 +579,7 @@ function FlavorList({
           body={
             query.trim()
               ? "Clear the search to see the full Ice-creams list."
-              : "Add a flavor, or reload the Kwality sheets."
+              : "Add a flavor to this list."
           }
           action={
             query.trim() ? (

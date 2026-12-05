@@ -18,7 +18,7 @@ import {
   getServerInventorySnapshot,
   hydrateFromServer,
   isInventoryReady,
-  restoreInventorySeed,
+  retryInventoryLoad,
   subscribeInventory,
   writeInventory,
 } from "@/lib/inventory-store"
@@ -54,7 +54,7 @@ interface InventoryContextValue {
     quantity: number
     reason: string
   }) => void
-  reset: () => void
+  retryLoad: () => void
 }
 
 type ItemInput = Omit<InventoryItem, "id" | "lastCountedAt"> & { id?: string }
@@ -400,9 +400,8 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     []
   )
 
-  const reset = useCallback(() => {
-    restoreInventorySeed()
-    toast.success("Reloaded the Nawabi Hyderabad House Greenwood and Kwality sheets.")
+  const retryLoad = useCallback(() => {
+    retryInventoryLoad()
   }, [])
 
   const value = useMemo(
@@ -416,7 +415,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       setFlavorSize,
       setGarageQuantity,
       recordMovement,
-      reset,
+      retryLoad,
     }),
     [
       deleteItem,
@@ -424,7 +423,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       items,
       movements,
       recordMovement,
-      reset,
+      retryLoad,
       setFlavorSize,
       setGarageQuantity,
       setReceiveColor,

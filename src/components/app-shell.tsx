@@ -4,8 +4,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LayoutDashboard, Package, ScrollText } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { useInventory } from "@/components/inventory-provider"
 import { IceCreamLogo, RestaurantLogo } from "@/components/brand-mark"
 import { ICE_CREAM_BRAND, RESTAURANT_BRAND } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -18,7 +16,6 @@ const NAV = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const { reset } = useInventory()
 
   return (
     <div className="flex min-h-full flex-1 bg-background">
@@ -60,9 +57,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )
           })}
         </nav>
-        <Button variant="outline" className="w-full" onClick={reset}>
-          Reload sheet inventory
-        </Button>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -82,9 +76,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="text-muted-foreground hidden text-sm md:block">
             Nawabi Hyderabad House Greenwood and Kwality Ice-cream sheets.
           </p>
-          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={reset}>
-            Reload sheets
-          </Button>
         </header>
 
         <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-8">
