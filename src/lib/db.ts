@@ -1,7 +1,11 @@
 import { Pool, type PoolClient, type PoolConfig } from "pg"
 
-import { normalizeSnapshot } from "@/lib/inventory"
-import { SEED_ITEMS, SEED_MOVEMENTS } from "@/lib/seed-data"
+import {
+  InventoryConflictError,
+  normalizeSnapshot,
+  savedAtKey,
+} from "@/lib/inventory"
+import { isSeedSnapshot, SEED_ITEMS, SEED_MOVEMENTS } from "@/lib/seed-data"
 import type { InventoryItem, InventorySnapshot, StockMovement } from "@/lib/types"
 
 const LOCK_KEY = 814271
@@ -200,15 +204,72 @@ export async function pingDatabase() {
 export async function readInventory(): Promise<{
   snapshot: InventorySnapshot
   pristine: boolean
+  savedAt: string | null
 }> {
   await ensureDatabase()
   const pool = getPool()
+  const current = await loadCurrentInventory(pool)
+  return {
+    snapshot: current.snapshot,
+    pristine: current.savedAt == null,
+    savedAt: savedAtKey(current.savedAt),
+  }
+}
+
+export async function saveInventory(
+  snapshot: InventorySnapshot,
+  options: { expectedSavedAt?: string | null } = {}
+) {
+  const normalized = normalizeSnapshot(snapshot)
+  await ensureDatabase()
+  const client = await getPool().connect()
+  try {
+    await client.query("BEGIN")
+    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_KEY])
+    const current = await loadCurrentInventory(client)
+    const currentSavedAt = savedAtKey(current.savedAt)
+    if (currentSavedAt) {
+      if (!options.expectedSavedAt || options.expectedSavedAt !== currentSavedAt) {
+        throw new InventoryConflictError(
+          "Inventory changed in another tab or window. Reload and try again."
+        )
+      }
+    }
+    if (
+      current.snapshot.items.length > 0 &&
+      isSeedSnapshot(normalized) &&
+      !isSeedSnapshot(current.snapshot)
+    ) {
+      throw new InventoryConflictError(
+        "Live inventory was not replaced with the original sheet copy."
+      )
+    }
+    await client.query("DELETE FROM stock_movements")
+    await client.query("DELETE FROM inventory_items")
+    await insertSnapshot(client, normalized)
+    const saved = await client.query<{ user_saved_at: Date }>(
+      "UPDATE app_meta SET user_saved_at = NOW() WHERE id = 1 RETURNING user_saved_at"
+    )
+    await client.query("COMMIT")
+    return {
+      snapshot: normalized,
+      savedAt: savedAtKey(saved.rows[0]?.user_saved_at) ?? new Date().toISOString(),
+    }
+  } catch (error) {
+    await client.query("ROLLBACK")
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+async function loadCurrentInventory(queryable: Pool | PoolClient) {
   const [items, movements, meta] = await Promise.all([
-    pool.query<Record<string, unknown>>("SELECT * FROM inventory_items"),
-    pool.query<Record<string, unknown>>(
+    queryable.query<Record<string, unknown>>("SELECT * FROM inventory_items"),
+    queryable.query<Record<string, unknown>>(
       "SELECT * FROM stock_movements ORDER BY created_at DESC, id DESC"
     ),
-    pool.query<{ user_saved_at: Date | null }>(
+    queryable.query<{ user_saved_at: Date | null }>(
       "SELECT user_saved_at FROM app_meta WHERE id = 1"
     ),
   ])
@@ -218,31 +279,8 @@ export async function readInventory(): Promise<{
       items: items.rows.map(itemFromRow),
       movements: movements.rows.map(movementFromRow),
     }),
-    pristine: meta.rows[0]?.user_saved_at == null,
+    savedAt: meta.rows[0]?.user_saved_at ?? null,
   }
-}
-
-export async function saveInventory(snapshot: InventorySnapshot) {
-  const normalized = normalizeSnapshot(snapshot)
-  await ensureDatabase()
-  const client = await getPool().connect()
-  try {
-    await client.query("BEGIN")
-    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_KEY])
-    await client.query("DELETE FROM stock_movements")
-    await client.query("DELETE FROM inventory_items")
-    await insertSnapshot(client, normalized)
-    await client.query(
-      "UPDATE app_meta SET user_saved_at = NOW() WHERE id = 1"
-    )
-    await client.query("COMMIT")
-  } catch (error) {
-    await client.query("ROLLBACK")
-    throw error
-  } finally {
-    client.release()
-  }
-  return normalized
 }
 
 async function insertSnapshot(client: PoolClient, snapshot: InventorySnapshot) {

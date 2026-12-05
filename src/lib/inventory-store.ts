@@ -1,6 +1,6 @@
 import { toast } from "sonner"
 
-import { normalizeSnapshot, parseSnapshot } from "@/lib/inventory"
+import { normalizeSnapshot, parseSnapshot, savedAtKey } from "@/lib/inventory"
 import { SEED_ITEMS, SEED_MOVEMENTS, STORAGE_KEY } from "@/lib/seed-data"
 import type { InventorySnapshot } from "@/lib/types"
 
@@ -17,6 +17,7 @@ let dirty = false
 let hydrateStarted = false
 let flushing = false
 let pendingJob: InventorySnapshot | null = null
+let serverSavedAt: string | null = null
 let saveFailureAnnounced = false
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -54,6 +55,7 @@ export function hydrateFromServer() {
 }
 
 export function writeInventory(next: InventorySnapshot) {
+  if (!ready || loadError) return
   queue(next)
 }
 
@@ -76,22 +78,17 @@ function queue(snapshot: InventorySnapshot) {
 
 async function loadFromServer() {
   try {
-    const response = await fetch("/api/inventory", { cache: "no-store" })
-    if (!response.ok) throw new Error(await readError(response, "Could not load inventory."))
-    const body = (await response.json()) as { pristine?: boolean }
-    const remote = normalizeSnapshot(body)
-    const imported = body.pristine === true ? readLocalSnapshot() : null
-
+    const remote = await fetchRemote()
     ready = true
     loadError = null
-    if (!dirty && imported) {
-      writeInventory(imported)
+    if (!dirty && remote.imported) {
+      writeInventory(remote.imported)
       return
     }
     if (!dirty) {
-      cached = remote
+      cached = remote.snapshot
       window.localStorage.removeItem(STORAGE_KEY)
-    } else if (body.pristine !== true) {
+    } else if (!remote.pristine) {
       window.localStorage.removeItem(STORAGE_KEY)
     }
   } catch (cause) {
@@ -100,6 +97,24 @@ async function loadFromServer() {
       cause instanceof Error ? cause.message : "Could not load inventory."
   } finally {
     emit()
+  }
+}
+
+async function fetchRemote() {
+  const response = await fetch("/api/inventory", { cache: "no-store" })
+  if (!response.ok) throw new Error(await readError(response, "Could not load inventory."))
+  const body = (await response.json()) as {
+    pristine?: boolean
+    savedAt?: unknown
+  }
+  const snapshot = normalizeSnapshot(body)
+  serverSavedAt = savedAtKey(
+    typeof body.savedAt === "string" ? body.savedAt : null
+  )
+  return {
+    snapshot,
+    pristine: body.pristine === true,
+    imported: body.pristine === true ? readLocalSnapshot() : null,
   }
 }
 
@@ -121,8 +136,29 @@ async function flush() {
       const response = await fetch("/api/inventory", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(job),
+        body: JSON.stringify({ ...job, savedAt: serverSavedAt }),
       })
+      if (response.status === 409) {
+        dirty = false
+        pendingJob = null
+        const message = await readError(
+          response,
+          "Inventory changed in another tab or window. Reload and try again."
+        )
+        toast.error(message)
+        try {
+          const remote = await fetchRemote()
+          cached = remote.snapshot
+          loadError = null
+          saveFailureAnnounced = false
+          window.localStorage.removeItem(STORAGE_KEY)
+        } catch (cause) {
+          loadError =
+            cause instanceof Error ? cause.message : "Could not load inventory."
+        }
+        emit()
+        return
+      }
       if (!response.ok) {
         const failure = new Error(
           await readError(response, "Could not save inventory.")
@@ -130,7 +166,11 @@ async function flush() {
         failure.retry = response.status >= 500
         throw failure
       }
-      const saved = normalizeSnapshot(await response.json())
+      const body = (await response.json()) as { savedAt?: unknown }
+      const saved = normalizeSnapshot(body)
+      serverSavedAt = savedAtKey(
+        typeof body.savedAt === "string" ? body.savedAt : null
+      )
       if (!pendingJob) {
         cached = saved
         loadError = null

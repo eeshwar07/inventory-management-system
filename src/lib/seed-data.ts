@@ -907,3 +907,19 @@ export const SEED_MOVEMENTS: StockMovement[] = [
     "2026-10-16T15:10:00.000Z"
   ),
 ]
+
+function snapshotIdKey(ids: string[]) {
+  return [...ids].sort().join("\0")
+}
+
+export function isSeedSnapshot(snapshot: {
+  items: { id: string }[]
+  movements: { id: string }[]
+}) {
+  return (
+    snapshotIdKey(snapshot.items.map((item) => item.id)) ===
+      snapshotIdKey(SEED_ITEMS.map((item) => item.id)) &&
+    snapshotIdKey(snapshot.movements.map((movement) => movement.id)) ===
+      snapshotIdKey(SEED_MOVEMENTS.map((movement) => movement.id))
+  )
+}
