@@ -48,6 +48,12 @@ To use a managed Postgres service instead of the Compose database, deploy the `D
 
 There is no login. Anyone who can open the site can change inventory, so keep the host on a private network or behind a firewall.
 
+## Backups
+
+Neon Free keeps **one** snapshot of live inventory. After this repo is on `main`, GitHub Actions replaces that snapshot every day at 06:00 Indiana time. Create a Neon API key, then add it as the GitHub repository secret `NEON_API_KEY`. You can also run **Daily Neon snapshot** by hand from the Actions tab.
+
+That rotation only keeps yesterday. The `recover-november-17` Neon branch is a separate frozen copy and is not replaced.
+
 ## Stack
 
 - Next.js (App Router) and React
