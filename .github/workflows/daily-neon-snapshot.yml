@@ -1,0 +1,20 @@
+name: Daily Neon snapshot
+
+on:
+  schedule:
+    # 06:00 America/Indiana/Indianapolis (no daylight saving)
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rotate-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace snapshot of live main
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: python3 scripts/rotate-neon-snapshot.py
